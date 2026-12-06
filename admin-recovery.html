@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pemulihan Admin DWDS</title>
+<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#eefaff;color:#17445b;padding:18px}main{max-width:520px;margin:24px auto;background:#fff;padding:22px;border-radius:18px;box-shadow:0 5px 20px #0001}h2{color:#0756a7}.warn{background:#fff5df;padding:12px;border-radius:10px;line-height:1.5}label{display:block;font-weight:bold;margin:14px 0 6px}input,select{width:100%;padding:12px;border:1px solid #b7d6e5;border-radius:9px;font-size:15px}button{width:100%;padding:13px;border:0;border-radius:10px;background:#087db7;color:white;font-weight:bold;font-size:15px;margin-top:12px}.backup{background:#087c62}.check{display:flex;gap:9px;align-items:flex-start;font-weight:normal;line-height:1.4}.check input{width:auto;margin-top:2px}.status{white-space:pre-line;line-height:1.5;font-size:13px}</style></head>
+<body><main>
+<h2>🔐 Pemulihan Administrator DWDS</h2>
+<p class="warn"><b>Hanya gunakan pada HP dan profil Chrome yang sama dengan tempat DWDS digunakan.</b> Jangan hapus data situs atau Local Storage. Halaman ini hanya mengubah password akun Administrator lokal yang dipilih; transaksi, profil, dan data lain tidak dihapus.</p>
+<p><b>Langkah 1.</b> Unduh backup lengkap terlebih dahulu.</p>
+<button class="backup" id="backup">UNDUH BACKUP DWDS (JSON)</button>
+<p id="backupMsg" class="status"></p>
+<label for="account">Akun Administrator</label><select id="account"><option value="">Memeriksa akun...</option></select>
+<label for="pass">Password baru (minimal 8 karakter)</label><input id="pass" type="password" autocomplete="new-password">
+<label for="confirm">Ulangi password baru</label><input id="confirm" type="password" autocomplete="new-password">
+<label class="check"><input type="checkbox" id="saved"> Saya sudah memastikan file backup JSON tersimpan di folder Download.</label>
+<button id="reset" disabled>RESET PASSWORD ADMINISTRATOR</button>
+<p id="status" class="status" role="status"></p>
+<p style="font-size:12px;color:#56717d">Catatan keamanan: siapa pun yang dapat menggunakan profil Chrome dan perangkat ini dapat mengakses alat pemulihan lokal ini. Simpan perangkat dengan aman.</p>
+</main>
+<script>
+(function(){
+ const $=id=>document.getElementById(id);let backupComplete=false;
+ function readUsers(){try{const x=JSON.parse(localStorage.getItem('dwds_users')||'null');return Array.isArray(x)?x:null}catch(e){return null}}
+ function admins(){const users=readUsers(),s=$('account');s.innerHTML='';if(!users){s.add(new Option('Data akun tidak ditemukan',''));$('status').textContent='Tidak menemukan dwds_users. Pastikan halaman dibuka dari alamat DWDS yang sama di Chrome yang sama.';return}
+ const found=users.map((u,i)=>({u,i})).filter(x=>String(x.u.role||'').trim().toLowerCase()==='administrator');
+ if(!found.length){s.add(new Option('Akun Administrator tidak ditemukan',''));$('status').textContent='Tidak ada akun Administrator pada penyimpanan lokal ini.';return}
+ found.forEach(x=>s.add(new Option(String(x.u.username||'Administrator'),String(x.i))));$('status').textContent='Ditemukan '+found.length+' akun Administrator lokal.';$('reset').disabled=false}
+ $('backup').addEventListener('click',()=>{const data={app:'DWDS Local Storage Backup',createdAt:new Date().toISOString(),origin:location.origin,localStorage:{}};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);data.localStorage[k]=localStorage.getItem(k)}const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='DWDS-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);backupComplete=true;$('saved').checked=false;$('backupMsg').textContent='File backup disiapkan. Pastikan file benar-benar tersimpan di folder Download.'});
+ $('saved').addEventListener('change',()=>{$('reset').disabled=!$('saved').checked});
+ $('reset').addEventListener('click',()=>{const users=readUsers(),i=Number($('account').value),p=$('pass').value,c=$('confirm').value;if(!backupComplete||!$('saved').checked){$('status').textContent='Unduh dan simpan backup terlebih dahulu.';return}if(!users||!Number.isInteger(i)||!users[i]||String(users[i].role||'').trim().toLowerCase()!=='administrator'){$('status').textContent='Akun Administrator tidak valid. Tidak ada perubahan.';return}if(p.length<8){$('status').textContent='Password minimal 8 karakter.';return}if(p!==c){$('status').textContent='Konfirmasi password tidak sama.';return}const name=String(users[i].username||'Administrator');if(!confirm('Ganti password Administrator '+name+' pada perangkat ini?'))return;users[i].password=p;try{localStorage.setItem('dwds_users',JSON.stringify(users));$('pass').value='';$('confirm').value='';$('status').textContent='Berhasil. Password Administrator '+name+' telah diperbarui. Transaksi, profil, PIN, dan data lokal lainnya tetap dipertahankan.';$('reset').disabled=true}catch(e){$('status').textContent='Gagal menyimpan perubahan: '+e.message}});
+ admins();
+})();
+</script></body></html>
