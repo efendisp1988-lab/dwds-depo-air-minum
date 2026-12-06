@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0756a7"><title>Keamanan Akun DWDS</title>
+<style>*{box-sizing:border-box}body{margin:0;padding:18px;background:#eefaff;font-family:Arial,sans-serif;color:#17445b}main{max-width:560px;margin:22px auto;background:#fff;padding:22px;border-radius:18px;box-shadow:0 5px 20px #0001}h2{color:#0756a7}h3{margin:20px 0 8px;color:#176b8a}p{font-size:13px;line-height:1.5}.note{background:#fff5df;padding:12px;border-radius:10px}label{display:block;font-weight:bold;margin:12px 0 5px;font-size:13px}input{width:100%;padding:12px;border:1px solid #b7d6e5;border-radius:9px;font-size:15px}button{width:100%;padding:13px;border:0;border-radius:10px;background:#087db7;color:white;font-weight:bold;font-size:14px;margin-top:10px}.green{background:#087c62}.gray{background:#607d8b}.status{white-space:pre-line;font-size:13px}.small{font-size:11px;color:#607d8b}</style></head>
+<body><main>
+<h2>⚙️ Keamanan Akun DWDS</h2>
+<p class="note">Fitur ini bekerja pada penyimpanan lokal perangkat dan browser yang sama dengan DWDS. Perubahan akun di perangkat ini tidak otomatis tersinkron ke perangkat lain.</p>
+<h3>Ganti Password dan PIN Pemulihan</h3>
+<label>Username</label><input id="username" autocomplete="username" placeholder="Username akun">
+<label>Password saat ini</label><input id="current" type="password" autocomplete="current-password">
+<label>Password baru (minimal 8 karakter)</label><input id="newpass" type="password" autocomplete="new-password">
+<label>Konfirmasi password baru</label><input id="confirm" type="password" autocomplete="new-password">
+<label>PIN pemulihan baru (6 angka)</label><input id="pin" inputmode="numeric" maxlength="6" placeholder="Opsional: kosongkan jika tidak ingin mengubah PIN">
+<button id="change">SIMPAN PERUBAHAN AKUN</button>
+<p id="accountMsg" class="status" role="status"></p>
+<h3>Backup dan Restore Data</h3>
+<button class="green" id="export">UNDUH BACKUP LENGKAP (JSON)</button>
+<label for="file">Pilih file backup JSON untuk dipulihkan</label><input id="file" type="file" accept=".json,application/json">
+<button class="gray" id="restore">RESTORE DATA DARI BACKUP</button>
+<p id="backupMsg" class="status" role="status"></p>
+<p class="small">Backup mencakup seluruh Local Storage pada origin DWDS, termasuk akun. Simpan file secara pribadi. Restore akan menimpa nilai key yang sama dengan isi backup; key lain yang tidak ada di backup tidak dihapus. Unduh backup kondisi terkini sebelum melakukan restore.</p>
+<button class="gray" onclick="location.href='./index.html'">KEMBALI KE DWDS</button>
+</main>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+function users(){try{const x=JSON.parse(localStorage.getItem('dwds_users')||'null');return Array.isArray(x)?x:null}catch(e){return null}}
+$('change').addEventListener('click',()=>{
+ const name=$('username').value.trim(),old=$('current').value,next=$('newpass').value,confirm=$('confirm').value,pin=$('pin').value.trim();
+ const list=users();if(!list){$('accountMsg').textContent='Data akun tidak ditemukan pada perangkat ini.';return}
+ const user=list.find(u=>String(u.username).toLowerCase()===name.toLowerCase());
+ if(!user||user.password!==old){$('accountMsg').textContent='Username atau password saat ini tidak cocok.';return}
+ if(next.length<8){$('accountMsg').textContent='Password baru minimal 8 karakter.';return}
+ if(next!==confirm){$('accountMsg').textContent='Konfirmasi password tidak sama.';return}
+ if(pin&&!/^\d{6}$/.test(pin)){$('accountMsg').textContent='PIN pemulihan harus tepat 6 angka.';return}
+ user.password=next;if(pin)user.recoveryPin=pin;
+ try{localStorage.setItem('dwds_users',JSON.stringify(list));['current','newpass','confirm','pin'].forEach(id=>$(id).value='');$('accountMsg').textContent='Password berhasil diperbarui'+(pin?' dan PIN pemulihan diganti.':'.');}
+ catch(e){$('accountMsg').textContent='Gagal menyimpan: '+e.message}
+});
+$('export').addEventListener('click',()=>{
+ const data={app:'DWDS Local Storage Backup',version:1,createdAt:new Date().toISOString(),origin:location.origin,localStorage:{}};
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);data.localStorage[k]=localStorage.getItem(k)}
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='DWDS-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ $('backupMsg').textContent='Backup disiapkan. Pastikan file tersimpan di folder Download.';
+});
+$('restore').addEventListener('click',async()=>{
+ const f=$('file').files&&$('file').files[0];if(!f){$('backupMsg').textContent='Pilih file backup JSON terlebih dahulu.';return}
+ try{
+  const data=JSON.parse(await f.text());
+  if(!data||data.app!=='DWDS Local Storage Backup'||!data.localStorage||typeof data.localStorage!=='object'||Array.isArray(data.localStorage))throw new Error('Format file bukan backup DWDS yang dikenali.');
+  if(data.origin&&data.origin!==location.origin)throw new Error('Backup berasal dari alamat aplikasi berbeda ('+data.origin+'). Restore dibatalkan.');
+  if(!confirm('Pulihkan backup '+(data.createdAt||'')+'? Nilai key yang sama akan ditimpa. Unduh backup kondisi terkini sebelum melanjutkan.'))return;
+  for(const [k,v] of Object.entries(data.localStorage)){if(typeof k!=='string'||typeof v!=='string')throw new Error('Isi backup tidak valid.');}
+  for(const [k,v] of Object.entries(data.localStorage))localStorage.setItem(k,v);
+  $('backupMsg').textContent='Restore selesai. Muat ulang aplikasi DWDS untuk melihat data hasil pemulihan.';
+ }catch(e){$('backupMsg').textContent='Restore gagal: '+e.message}
+});
+})();
+</script></body></html>
