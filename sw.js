@@ -1,6 +1,7 @@
-const CACHE_NAME = "dwds-shell-v9";
+const CACHE_NAME = "dwds-shell-v10";
 const FILES = [
   "./", "./index.html", "./pc.html", "./manifest.json", "./icon.svg",
+  "./admin-recovery.html", "./account-security.html", "./dwds-backup.html",
   "./dwds-background.png", "./dwds-background-desktop.jpg",
   "./qrcode.min.js", "./jsQR.js", "./xlsx.full.min.js", "./pdf.min.js"
 ];
